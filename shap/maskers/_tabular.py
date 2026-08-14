@@ -48,7 +48,7 @@ class Tabular(Masker):
         self.output_dataframe = False
         if isinstance(data, pd.DataFrame):
             self.feature_names = data.columns
-            data = data.values
+            data = data.to_numpy(dtype=float, na_value=np.nan)
             self.output_dataframe = True
 
         if isinstance(data, dict) and "mean" in data:
