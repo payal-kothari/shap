@@ -3016,3 +3016,51 @@ def test_nullable_pandas_dtype():
     explainer = shap.TreeExplainer(model)
     sv = explainer.shap_values(X_test)
     assert not np.any(np.isnan(sv[~np.isnan(X_test.to_numpy(dtype=float, na_value=np.nan)).any(axis=1)]))
+
+
+def test_nullable_pandas_dtype_background_data():
+    """TreeExplainer handles pandas nullable dtypes (Int64, Float64) in background data.
+
+    Previously, DataFrame.values on nullable dtypes produced object arrays,
+    which caused TypeError when passed to the C extension expecting float64.
+    Addresses #4911.
+
+    Covers both the case where feature_names is passed explicitly and the
+    case where it is left to be inferred from the DataFrame's columns, since
+    an earlier attempted fix only converted the dtype on one of these two
+    paths.
+    """
+    X = pd.DataFrame(
+        {
+            "x1": pd.array([1.0, 2.0, 3.0, 4.0, 5.0] * 20, dtype="Float64"),
+            "x2": pd.array([10, 20, 30, 40, 50] * 20, dtype="Int64"),
+        }
+    )
+    y = np.array([0, 1, 0, 1, 0] * 20)
+
+    model = DecisionTreeClassifier(max_depth=2, random_state=0)
+    model.fit(X, y)
+
+    # Background data with nullable dtypes
+    X_bg = pd.DataFrame(
+        {
+            "x1": pd.array([1.0, 2.0, 3.0], dtype="Float64"),
+            "x2": pd.array([10, 20, 30], dtype="Int64"),
+        }
+    )
+
+    # Confirm nullable dtypes are present (precondition)
+    assert X_bg["x1"].dtype == pd.Float64Dtype()
+    assert X_bg["x2"].dtype == pd.Int64Dtype()
+
+    # This should not raise TypeError from C extension
+
+    # Branch 1: no feature_names passed
+    explainer = shap.TreeExplainer(model, data=X_bg)
+    sv = explainer.shap_values(X.iloc[:5])
+    assert sv.shape[:2] == (5, 2)
+
+    # Branch 2: feature_names passed explicitly
+    explainer_named = shap.TreeExplainer(model, data=X_bg, feature_names=["x1", "x2"])
+    sv_named = explainer_named.shap_values(X.iloc[:5])
+    assert sv_named.shape[:2] == (5, 2)
