@@ -3058,9 +3058,6 @@ def test_nullable_pandas_dtype_background_data():
     # Branch 1: no feature_names passed
     explainer = shap.TreeExplainer(model, data=X_bg)
     sv = explainer.shap_values(X.iloc[:5])
-    # 5 rows, 2 features, 2 classes (binary classifier output includes a
-    # per-class dimension in this shap version -- unrelated to the nullable
-    # dtype fix under test here, so we only assert on rows/features).
     assert sv.shape[:2] == (5, 2)
 
     # Branch 2: feature_names passed explicitly
